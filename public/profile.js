@@ -662,7 +662,28 @@ function showPracticeHistory() {
         details.append(title, info);
 
         const outcome = document.createElement('span');
+
         outcome.textContent = result;
+
+        if (game.rated &&
+            Number.isFinite(game.rating_before) &&
+            Number.isFinite(game.rating_after)) {
+
+            const change =
+                game.rating_after - game.rating_before;
+
+            outcome.textContent +=
+                ' (' + (change > 0 ? '+' : '') +
+                change + ' Elo)';
+
+            info.textContent +=
+                ' · Rated · Opponent Elo ' +
+                game.opponent_rating;
+
+        } else {
+            info.textContent += ' · Unrated';
+        }
+
         outcome.className = result.toLowerCase();
 
         const replay = document.createElement('button');
@@ -715,6 +736,165 @@ async function loadPracticeHistory(userId) {
 }
 
 $('practiceFilter').onchange = showPracticeHistory;
+
+
+
+async function loadComputerRatings(userId) {
+    const version = generation;
+
+    const {data, error} = await client
+        .from('computer_ratings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+    if (version !== generation) return;
+
+    if (error) {
+        $('computerRatingHistory').textContent =
+            'Could not load computer ratings.';
+        return;
+    }
+
+    const stats = data || {
+        rating:1200,
+        games_played:0,
+        wins:0,
+        losses:0,
+        draws:0
+    };
+
+    setText('computerElo', stats.rating);
+    setText('computerRatedPlayed', stats.games_played);
+    setText('computerRatedWins', stats.wins);
+    setText('computerRatedLosses', stats.losses);
+    setText('computerRatedDraws', stats.draws);
+
+    const winRate = stats.games_played
+        ? Math.round(stats.wins / stats.games_played * 100)
+        : 0;
+
+    setText('computerRatedWinRate', winRate + '%');
+
+    showComputerRatingHistory();
+}
+
+function showComputerRatingHistory() {
+    const container = $('computerRatingHistory');
+
+    container.replaceChildren();
+
+    const rated = practiceGames
+        .filter(g => g.rated &&
+            Number.isFinite(g.rating_before) &&
+            Number.isFinite(g.rating_after))
+        .sort((a,b) =>
+            new Date(a.finished_at) -
+            new Date(b.finished_at));
+
+    if (!rated.length) {
+        container.textContent =
+            'Play a rated computer game to begin your rating journey.';
+        return;
+    }
+
+    const values = [
+        rated[0].rating_before,
+        ...rated.map(g => g.rating_after)
+    ];
+
+    const minimum = Math.min(...values) - 20;
+    const maximum = Math.max(...values) + 20;
+
+    const ns = 'http://www.w3.org/2000/svg';
+
+    function element(name, attrs, text) {
+        const el = document.createElementNS(ns, name);
+
+        for (const [key,value] of Object.entries(attrs))
+            el.setAttribute(key,value);
+
+        if (text !== undefined)
+            el.textContent = text;
+
+        return el;
+    }
+
+    const svg = element('svg',{
+        viewBox:'0 0 680 260',
+        width:'100%',
+        role:'img',
+        'aria-label':'Computer rating progression'
+    });
+
+    const x = i => 65 +
+        i / (values.length - 1) * 590;
+
+    const y = rating => 225 -
+        (rating - minimum) /
+        (maximum - minimum) * 200;
+
+    for (let i=0; i<=4; i++) {
+        const rating = minimum +
+            (maximum-minimum) * i / 4;
+
+        const position = y(rating);
+
+        svg.append(element('line',{
+            x1:65,
+            x2:655,
+            y1:position,
+            y2:position,
+            stroke:'currentColor',
+            opacity:0.2,
+            'stroke-dasharray':'5 5'
+        }));
+
+        svg.append(element('text',{
+            x:55,
+            y:position+5,
+            fill:'currentColor',
+            'text-anchor':'end',
+            'font-size':13
+        },Math.round(rating)));
+    }
+
+    svg.append(element('polyline',{
+        points:values.map((v,i)=>
+            x(i)+','+y(v)).join(' '),
+        fill:'none',
+        stroke:'#b58a42',
+        'stroke-width':3,
+        'stroke-linejoin':'round'
+    }));
+
+    values.forEach((rating,i)=>{
+        const point = element('circle',{
+            cx:x(i),
+            cy:y(rating),
+            r:5,
+            fill:'#b58a42'
+        });
+
+        point.append(element('title',{},
+            'Game '+i+' — Elo '+rating));
+
+        svg.append(point);
+    });
+
+    container.append(svg);
+
+    const change = values.at(-1) - values[0];
+
+    const summary = document.createElement('p');
+
+    summary.textContent =
+        'Starting Elo: '+values[0]+
+        ' | Latest Elo: '+values.at(-1)+
+        ' | Change: '+(change>0?'+':'')+change;
+
+    container.append(summary);
+}
 
 
 /* Academy Progress */
@@ -856,6 +1036,7 @@ async function initialize() {
     $('memberDashboard').hidden = false;
     startDailyPuzzles(currentUser.id);
     await loadPracticeHistory(id);
+    await loadComputerRatings(id);
     await loadAcademyProgress(id);
 }
 

@@ -1,3 +1,4 @@
+import {installComputerRated} from './computer-rated.js';
 import {installChallenges} from './challenges.js';
 import {installLeaderboard} from './leaderboard.js';
 import {installRated} from './rated.js';
@@ -21,6 +22,7 @@ app.use(express.static('public'));
 installLeaderboard(app);
 installPresence(io,rooms);
 installChat(io);
+installComputerRated(io);
 
 function settle(r){
   if(r.since===null||r.timeout||r.resigned||gameOver(r))return;

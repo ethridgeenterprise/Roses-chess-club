@@ -1,4 +1,9 @@
 import {
+  ratedAction,
+  getComputerRating
+} from './computer-rated-ui.js';
+
+import {
   getPracticeOwner,
   savePracticeGame
 } from './practice-history.js';
@@ -25,7 +30,7 @@ let practiceOwner = getPracticeOwner();
 let practiceSaveStarted = false;
 
 async function autoSavePractice(){
-  if(!game.isGameOver() || practiceSaveStarted) return;
+  if(ratedMode || !game.isGameOver() || practiceSaveStarted) return;
   if(!game.history().length) return;
 
   practiceSaveStarted = true;
@@ -78,6 +83,120 @@ const board = new Chessboard($('computerBoard'),{
   },
   extensions:[{class:Markers,props:{autoMarkers:null}}]
 });
+
+
+let ratedMode = false;
+let ratedGame = null;
+let ratedBusy = false;
+
+async function refreshComputerRating(){
+  try {
+    const stats = await getComputerRating();
+    $('computerRating').textContent = stats.rating;
+  } catch {
+    $('computerRating').textContent = 'Sign in required';
+  }
+}
+
+function applyRatedState(state){
+  ratedGame = state;
+  ratedMode = true;
+
+  game.reset();
+
+  if(state.pgn)
+    game.loadPgn(state.pgn);
+
+  human = state.side;
+  level = state.level;
+  selected = null;
+
+  $('computerMode').value = 'rated';
+  $('computerLevel').value = String(level);
+  $('computerSide').value = human;
+
+  $('computerRatingPanel').hidden = false;
+  $('computerOpponentRating').textContent =
+    state.opponentRating;
+
+  $('computerResign').hidden = !!state.result;
+
+  const locked = !state.result || !state.saved;
+
+  $('computerMode').disabled = locked;
+  $('computerLevel').disabled = locked;
+  $('computerSide').disabled = locked;
+  $('computerNew').disabled = locked;
+
+  board.setOrientation(human,false);
+  paint();
+
+  $('computerRetry').hidden =
+    state.saved ||
+    (!state.result && state.turn === human);
+
+  if(state.result){
+    const won =
+      (state.result === '1-0' && human === 'w') ||
+      (state.result === '0-1' && human === 'b');
+
+    $('computerStatus').textContent =
+      state.result === '1/2-1/2'
+      ? 'Rated game drawn.'
+      : won ? 'You win!' : 'Computer wins.';
+
+    if(!state.saved){
+      $('computerStatus').textContent +=
+        ' — Rating save pending.';
+    }
+  }
+
+  if(state.rating){
+    const change = state.rating.change;
+
+    $('computerRating').textContent =
+      state.rating.rating_after;
+
+    $('computerRatingChange').textContent =
+      'Rating change: ' +
+      (change > 0 ? '+' : '') + change;
+  }
+}
+
+async function ratedRequest(event,payload = {}){
+  if(ratedBusy) return;
+
+  ratedBusy = true;
+  thinking = true;
+
+  $('computerStatus').textContent =
+    'Connecting to rated game server...';
+
+  try {
+    const reply = await ratedAction(event,payload);
+
+    thinking = false;
+
+    if(reply.game)
+      applyRatedState(reply.game);
+
+    if(!reply.ok)
+      throw new Error(reply.error);
+
+    return reply;
+
+  } catch(error){
+    $('computerStatus').textContent =
+      error.message || 'Rated game unavailable.';
+
+    $('computerRetry').hidden = false;
+
+  } finally {
+    thinking = false;
+    ratedBusy = false;
+  }
+}
+
 
 const replayGame = new Chess();
 let replayBoard = null;
@@ -171,7 +290,7 @@ function failure(text){
 }
 
 function think(){
-  if(thinking || game.isGameOver() || game.turn()===human) return;
+  if(ratedMode || thinking || game.isGameOver() || game.turn()===human) return;
   $('computerRetry').hidden = true;
   thinking = true;
   selected = null;
@@ -214,7 +333,8 @@ function think(){
 }
 
 $('computerBoard').addEventListener('click',event=>{
-  if(thinking || game.isGameOver() || game.turn()!==human) return;
+  if(thinking || ratedBusy || game.isGameOver() ||
+       ratedGame?.result || game.turn()!==human) return;
   const square = event.target.closest('[data-square]')?.getAttribute('data-square');
   if(!square || !/^[a-h][1-8]$/.test(square)) return;
   const piece = game.get(square);
@@ -229,6 +349,21 @@ $('computerBoard').addEventListener('click',event=>{
     return;
   }
   if(!selected) return;
+
+  if(ratedMode){
+    const from = selected;
+    selected = null;
+
+    void ratedRequest('computerRatedMove',{
+      id:ratedGame.id,
+      from,
+      to:square,
+      promotion:$('computerPromotion').value
+    });
+
+    return;
+  }
+
   try{
     game.move({
       from:selected,to:square,
@@ -511,8 +646,45 @@ $('computerSaveGame').onclick = () => {
 
 showSavedGames();
 
-$('computerRetry').onclick = think;
-$('computerNew').onclick = ()=>{
+$('computerRetry').onclick = () => {
+  if(ratedMode && ratedGame){
+    void ratedRequest('computerRatedRetry',{
+      id:ratedGame.id
+    });
+  } else {
+    think();
+  }
+};
+$('computerNew').onclick = async ()=>{
+  if(ratedBusy) return;
+
+  if($('computerMode').value === 'rated'){
+    if(!ratedMode && game.history().length &&
+       !game.isGameOver() &&
+       !confirm('Leave this practice game?')) return;
+
+    requestId++;
+    worker?.terminate();
+    worker = null;
+    thinking = false;
+
+    $('computerRatingChange').textContent = '';
+
+    await ratedRequest('computerRatedStart',{
+      level:Number($('computerLevel').value),
+      side:$('computerSide').value
+    });
+
+    await refreshComputerRating();
+    return;
+  }
+
+  ratedMode = false;
+  ratedGame = null;
+
+  $('computerRatingPanel').hidden = true;
+  $('computerResign').hidden = true;
+
   if(game.history().length && !game.isGameOver() &&
     !confirm('Start a new practice game?')) return;
   requestId++;
@@ -541,3 +713,58 @@ $('computerLevel').addEventListener('change', () => {
 });
 
 paint();
+
+
+$('computerResign').onclick = async () => {
+  if(!ratedGame || ratedGame.result) return;
+
+  if(!confirm('Resign and accept a rating loss?')) return;
+
+  await ratedRequest('computerRatedResign',{
+    id:ratedGame.id
+  });
+};
+
+$('computerMode').addEventListener('change',()=>{
+  const rated = $('computerMode').value === 'rated';
+
+  $('computerRatingPanel').hidden = !rated;
+
+  if(rated){
+    $('computerOpponentRating').textContent =
+      [0,800,1200,1600,2000,2400][
+        Number($('computerLevel').value)
+      ];
+
+    void refreshComputerRating();
+  }
+});
+
+
+// Recover unfinished rated computer games.
+async function recoverRatedGame(){
+  try {
+    await getComputerRating();
+
+    const reply = await ratedRequest(
+      'computerRatedResume'
+    );
+
+    if(reply?.game){
+      if(!reply.game.result || !reply.game.saved){
+        await refreshComputerRating();
+
+        if(reply.game.turn !== reply.game.side ||
+           reply.game.result){
+          await ratedRequest('computerRatedRetry',{
+            id:reply.game.id
+          });
+        }
+      }
+    }
+  } catch {
+    // Guests can continue playing unrated games.
+  }
+}
+
+void recoverRatedGame();
