@@ -7,6 +7,8 @@ const db = createClient(
 );
 
 let socket;
+let verifiedToken = null;
+let verifiedSocketId = null;
 
 async function connect() {
   const {data, error} = await db.auth.getSession();
@@ -14,8 +16,14 @@ async function connect() {
   if (error || !data.session)
     throw new Error('Please sign in to play rated games.');
 
-  if (!socket)
+  if (!socket) {
     socket = window.io({autoConnect:false});
+
+    socket.on('disconnect', () => {
+      verifiedToken = null;
+      verifiedSocketId = null;
+    });
+  }
 
   if (!socket.connected) {
     await new Promise((resolve, reject) => {
@@ -34,6 +42,17 @@ async function connect() {
     });
   }
 
+  if (
+    socket.connected &&
+    socket.id === verifiedSocketId &&
+    data.session.access_token === verifiedToken &&
+    Number(data.session.expires_at) * 1000 > Date.now() + 30000
+  ) {
+    return socket;
+  }
+
+  const connectionId = socket.id;
+
   const reply = await socket.timeout(10000).emitWithAck(
     'identify',
     {accessToken:data.session.access_token}
@@ -41,6 +60,12 @@ async function connect() {
 
   if (!reply.ok)
     throw new Error(reply.error || 'Login verification failed.');
+
+  if (!socket.connected || socket.id !== connectionId)
+    throw new Error('Connection changed. Please retry.');
+
+  verifiedToken = data.session.access_token;
+  verifiedSocketId = connectionId;
 
   return socket;
 }

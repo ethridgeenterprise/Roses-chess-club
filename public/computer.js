@@ -88,6 +88,7 @@ const board = new Chessboard($('computerBoard'),{
 let ratedMode = false;
 let ratedGame = null;
 let ratedBusy = false;
+let ratedUncertain = false;
 
 async function refreshComputerRating(){
   try {
@@ -166,28 +167,88 @@ function applyRatedState(state){
 async function ratedRequest(event,payload = {}){
   if(ratedBusy) return;
 
+  const isMove = event === 'computerRatedMove';
+  const previousState = ratedGame;
+
+  if(isMove){
+    if(ratedUncertain) return;
+
+    try {
+      game.move({
+        from:payload.from,
+        to:payload.to,
+        promotion:payload.promotion
+      });
+    } catch {
+      paint();
+      $('computerStatus').textContent = 'Illegal move.';
+      return;
+    }
+  }
+
   ratedBusy = true;
   thinking = true;
+  selected = null;
+  let reconciled = false;
 
-  $('computerStatus').textContent =
-    'Connecting to rated game server...';
+  $('computerRetry').hidden = true;
+
+  if(isMove){
+    paint();
+    $('computerStatus').textContent =
+      game.isGameOver()
+      ? 'Confirming result...'
+      : 'Computer is thinking…';
+  } else {
+    $('computerStatus').textContent =
+      'Synchronizing rated game...';
+  }
+
+  const started = performance.now();
 
   try {
     const reply = await ratedAction(event,payload);
 
+    if(isMove){
+      const remaining = 350 - (performance.now() - started);
+
+      if(remaining > 0)
+        await new Promise(resolve =>
+          setTimeout(resolve, remaining)
+        );
+    }
+
     thinking = false;
 
-    if(reply.game)
+    if(!reply.ok && (isMove || ratedUncertain))
+      throw new Error(reply.error || 'Synchronization failed.');
+
+    if(reply.game){
       applyRatedState(reply.game);
+      ratedUncertain = false;
+      reconciled = true;
+    }
 
     if(!reply.ok)
       throw new Error(reply.error);
 
+    if((isMove || ratedUncertain) && !reconciled)
+      throw new Error('Game synchronization required.');
+
     return reply;
 
   } catch(error){
+    thinking = false;
+
+    if(isMove && !reconciled && previousState){
+      ratedUncertain = true;
+      applyRatedState(previousState);
+    }
+
     $('computerStatus').textContent =
-      error.message || 'Rated game unavailable.';
+      ratedUncertain
+      ? 'Connection interrupted. Retry to synchronize.'
+      : error.message || 'Rated game unavailable.';
 
     $('computerRetry').hidden = false;
 
@@ -333,7 +394,7 @@ function think(){
 }
 
 $('computerBoard').addEventListener('click',event=>{
-  if(thinking || ratedBusy || game.isGameOver() ||
+  if(thinking || ratedBusy || ratedUncertain || game.isGameOver() ||
        ratedGame?.result || game.turn()!==human) return;
   const square = event.target.closest('[data-square]')?.getAttribute('data-square');
   if(!square || !/^[a-h][1-8]$/.test(square)) return;
