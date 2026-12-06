@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
-import {Chess} from 'chess.js';
+import {Chess} from './public/chess-game.js';
 
 const ENGINE = resolve(
   'node_modules/stockfish/bin/stockfish-19-lite-single.js'
@@ -17,15 +17,15 @@ export const COMPUTER_LEVELS = Object.freeze({
 let activeEngines = 0;
 const MAX_ENGINES = 2;
 
-export function computerMove(fen, level) {
+export function computerMove(fen, level, {variant='standard'}={}) {
   const config = COMPUTER_LEVELS[level];
 
   if (!config)
     return Promise.reject(new Error('Invalid difficulty.'));
 
-  const game = new Chess(fen);
+  const game = new Chess(fen, {variant});
 
-  if (game.isGameOver())
+  if (!game.moves().length)
     return Promise.reject(new Error('Game has ended.'));
 
   if (activeEngines >= MAX_ENGINES)
@@ -91,6 +91,7 @@ export function computerMove(fen, level) {
 
           send('setoption name Hash value 16');
           send('setoption name Threads value 1');
+          send(`setoption name UCI_Chess960 value ${variant==='chess960'}`);
 
           if (level <= 2) {
             send('setoption name UCI_LimitStrength value false');

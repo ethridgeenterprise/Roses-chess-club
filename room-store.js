@@ -1,5 +1,5 @@
 import {createClient} from '@supabase/supabase-js';
-import {Chess} from 'chess.js';
+import {Chess} from './public/chess-game.js';
 
 const fields = ['gameId','roomCode','players','members','challengeAllowed',
   'created','remaining','since','timeout','resigned','drawReason','drawOffer',

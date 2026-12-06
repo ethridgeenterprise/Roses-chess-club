@@ -9,7 +9,7 @@ import {
     startDailyPuzzles,
     stopDailyPuzzles
 } from './daily-puzzles.js';
-import {Chess} from './vendor/chess-rules/chess.js';
+import {Chess,moveInput} from './chess-game.js';
 import {Chessboard,BORDER_TYPE} from './vendor/cm-chessboard/src/Chessboard.js';
 import {Markers,MARKER_TYPE} from './vendor/cm-chessboard/src/extensions/markers/Markers.js';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
@@ -192,7 +192,7 @@ async function openReplay(game) {
 
         replayMoves = loaded.history({verbose: true});
 
-        const position = new Chess();
+        const position = new Chess(loaded.initialFen, {variant:loaded.variant});
 
         if (replayMoves.length && replayMoves[0].before) {
             position.load(replayMoves[0].before);
@@ -201,11 +201,7 @@ async function openReplay(game) {
         replayPositions = [position.fen()];
 
         for (const move of replayMoves) {
-            position.move({
-                from: move.from,
-                to: move.to,
-                promotion: move.promotion || 'q'
-            });
+            position.move(moveInput(move));
 
             replayPositions.push(position.fen());
         }

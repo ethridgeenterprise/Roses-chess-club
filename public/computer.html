@@ -191,12 +191,25 @@ body::before {
 <option value="rated">Rated</option>
 </select></label>
 
+<label>Chess variant
+<select id="computerVariant">
+<option value="standard">Standard chess</option>
+<option value="chess960">Fischer Random (Chess960)</option>
+</select></label>
+<label>Draw rules
+<select id="computerDrawRules">
+<option value="standard">Standard — optional draw claims</option>
+<option value="deathmatch">Death match — keep playing</option>
+</select></label>
+
 <button id="computerNew" type="button">New game</button>
 <button id="computerResign" type="button" hidden>Resign</button>
 
 </div>
 <p class="small">Rated or unrated · No clock.
-Difficulty and color choices apply when you start a new game.</p>
+Your choices apply when you start a new game.</p>
+<p id="computerRulesNote" class="small">Repetition and the 50-move rule offer a draw you can decline. Standard games end at five repetitions or 75 moves without a pawn move or capture. Death match is unrated and ignores those limits. Stalemate and insufficient material still end the game.</p>
+<p id="computerVariantNote" class="small" hidden>Fischer Random: a new arrangement every game. To castle, tap your king, then the rook you want to castle with.</p>
 <div id="computerRatingPanel" hidden
     style="text-align:center;padding:12px;margin:12px 0;
     background:#393127;border:1px solid #947653;border-radius:10px">
@@ -205,6 +218,11 @@ Difficulty and color choices apply when you start a new game.</p>
     <p id="computerRatingChange"></p>
     </div>
     <p id="computerStatus" role="status" aria-live="polite">Loading board…</p>
+<div id="computerDrawOffer" hidden role="group" aria-label="Optional draw">
+  <p id="computerDrawMessage" role="status"></p>
+  <button id="computerAcceptDraw" type="button">Accept draw</button>
+  <button id="computerKeepPlaying" type="button">Keep playing</button>
+</div>
 <button id="computerRetry" type="button" hidden>Retry computer move</button>
 <div id="computerBoard" aria-label="Practice chessboard"></div>
 <label>Promote pawns to

@@ -1,4 +1,4 @@
-import {Chess} from './vendor/chess-rules/chess.js';
+import {Chess,moveInput} from './chess-game.js';
 
 const values = {p:100,n:320,b:335,r:510,q:900,k:0};
 const MATE = 100000;
@@ -141,7 +141,7 @@ function quiescence(game,alpha,beta,ply,remaining){
   timeCheck();
 
   if(game.isCheckmate()) return -MATE+ply;
-  if(game.isDraw()) return 0;
+  if(game.isStalemate() || game.isInsufficientMaterial()) return 0;
 
   const inCheck=game.isCheck();
 
@@ -160,7 +160,7 @@ function quiescence(game,alpha,beta,ply,remaining){
   );
 
   for(const m of moves){
-    game.move(m);
+    game.move(moveInput(m));
     let score;
 
     try{
@@ -181,13 +181,13 @@ function search(game,depth,alpha,beta,ply){
   timeCheck();
 
   if(game.isCheckmate()) return -MATE+ply;
-  if(game.isDraw()) return 0;
+  if(game.isStalemate() || game.isInsufficientMaterial()) return 0;
 
   if(depth===0)
     return quiescence(game,alpha,beta,ply,4);
 
   for(const m of ordered(game.moves({verbose:true}))){
-    game.move(m);
+    game.move(moveInput(m));
     let score;
 
     try{
@@ -205,10 +205,10 @@ function search(game,depth,alpha,beta,ply){
 }
 
 self.onmessage=event=>{
-  const {id,fen,level}=event.data;
+  const {id,fen,level,variant}=event.data;
 
   try{
-    const game=new Chess(fen);
+    const game=new Chess(fen,{variant});
     const moves=ordered(game.moves({verbose:true}));
 
     if(!moves.length){
@@ -236,7 +236,7 @@ self.onmessage=event=>{
           if(Date.now()>=deadline)
             throw TIMEOUT;
 
-          game.move(m);
+          game.move(moveInput(m));
           let score;
 
           try{
@@ -274,11 +274,7 @@ self.onmessage=event=>{
 
     self.postMessage({
       id,fen,
-      move:{
-        from:chosen.from,
-        to:chosen.to,
-        promotion:chosen.promotion||'q'
-      }
+      move:moveInput(chosen)
     });
 
   }catch(error){

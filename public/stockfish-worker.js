@@ -17,6 +17,7 @@ function startCurrent() {
   const config = settings[active.level] || settings[3];
 
   engine.postMessage('ucinewgame');
+  engine.postMessage(`setoption name UCI_Chess960 value ${active.variant==='chess960'}`);
   engine.postMessage('setoption name UCI_LimitStrength value true');
   engine.postMessage(`setoption name UCI_Elo value ${config.elo}`);
   engine.postMessage(`position fen ${active.fen}`);

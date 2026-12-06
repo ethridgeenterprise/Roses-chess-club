@@ -1,18 +1,19 @@
-import {Chess} from 'chess.js';
+import {Chess,createGame} from './public/chess-game.js';
+import {computerOutcome,computerDrawClaim} from './public/computer-rules.js';
 import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {computerMove, COMPUTER_LEVELS} from './computer-engine.js';
 
-export function installComputerRated(io) {
+export function installComputerRated(io, {database,chooseMove=computerMove}={}) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
 
-  const db = url && key ? createClient(url, key, {
+  const db = database || (url && key ? createClient(url, key, {
     auth: {
       persistSession: false,
       autoRefreshToken: false
     }
-  }) : null;
+  }) : null);
 
   const games = new Map();
   const busy = new Set();
@@ -95,6 +96,8 @@ export function installComputerRated(io) {
       history: r.game.history({verbose:true}),
       side: r.side,
       level: r.level,
+      variant: r.game.variant,
+      drawClaim: !r.result ? computerDrawClaim(r.game) : null,
       opponentRating: COMPUTER_LEVELS[r.level].rating,
       turn: r.game.turn(),
       check: r.game.isCheck(),
@@ -108,15 +111,8 @@ export function installComputerRated(io) {
   function detectResult(r) {
     if (r.result) return;
 
-    if (r.game.isCheckmate()) {
-      r.result = r.game.turn() === 'w'
-        ? '0-1' : '1-0';
-
-      r.reason = 'checkmate';
-    } else if (r.game.isDraw()) {
-      r.result = '1/2-1/2';
-      r.reason = 'draw';
-    }
+    const end = computerOutcome(r.game);
+    if (end) { r.result=end.result; r.reason=end.reason; }
   }
 
   async function saveResult(r) {
@@ -167,8 +163,8 @@ export function installComputerRated(io) {
     await persistSession(r);
 
     if (!r.result && r.game.turn() !== r.side) {
-      const move = await computerMove(
-        r.game.fen(), r.level
+      const move = await chooseMove(
+        r.game.fen(), r.level, {variant:r.game.variant}
       );
 
       r.game.move(move);
@@ -231,6 +227,9 @@ export function installComputerRated(io) {
 
       if (!['w','b'].includes(side))
         throw new Error('Invalid color.');
+      const variant = payload.variant || 'standard';
+      if (!['standard','chess960'].includes(variant))
+        throw new Error('Invalid variant.');
 
       const existing = games.get(player.id);
 
@@ -244,7 +243,7 @@ export function installComputerRated(io) {
         id:randomUUID(),
         userId:player.id,
         name:player.display_name,
-        game:new Chess(),
+        game:createGame(variant),
         level,
         side,
         result:null,
@@ -297,6 +296,20 @@ export function installComputerRated(io) {
       if (!r)
         return {game:null};
 
+      return {game:snapshot(r)};
+    });
+
+    action('computerRatedDraw', async (player, payload) => {
+      const r = games.get(player.id);
+      if (!r || r.id !== payload.id) throw new Error('Rated game not found.');
+      if (!r.result) {
+        if (r.game.turn() !== r.side) throw new Error('Wait for the computer.');
+        const reason = computerDrawClaim(r.game);
+        if (!reason) throw new Error('This position does not qualify for a draw.');
+        r.result = '1/2-1/2';
+        r.reason = reason + ' accepted';
+      }
+      await saveResult(r);
       return {game:snapshot(r)};
     });
 

@@ -226,7 +226,8 @@ socket.on('disconnect', ()=>{
 
 function toast(s){$('toast').textContent=s}function enter(id,t,onResult,attempt=0){socket.emit('join',{id,token:t},r=>{if(!r.ok){if(t&&attempt<12&&/^Log in/.test(r.error||'')){setTimeout(()=>enter(id,t,onResult,attempt+1),750);return}if(onResult)onResult(false,r.error);else alert(r.error);return}room=r.id;color=r.color;token=r.token;localStorage.setItem(key(room),token);rememberRoom(room);history.replaceState(null,'',`?room=${room}`);$('lobby').classList.add('hidden');$('roomPanel').classList.remove('hidden');$('game').classList.remove('hidden');$('roomId').textContent=room;$('identity').textContent=`You play ${color==='w'?'White':'Black'}. ${color==='w'?'Send Rose the invite link.':'You are ready to play!'}`;toast('Connected to chess room');if(state)paint();if(onResult)onResult(true)})}
 $('create').onclick=()=>socket.emit('create',{
-      rated:document.getElementById('gameMode')?.value==='rated'
+      rated:document.getElementById('gameMode')?.value==='rated',
+      variant:$('gameVariant').value
     },r=>{
       if(!r.ok){alert(r.error||'Could not create game');return}
       enter(r.id,r.token)
@@ -235,6 +236,9 @@ $('copy').onclick=async()=>{const url=`${location.origin}/?room=${room}`;try{awa
 $('restart').onclick=()=>{if(confirm('Start a new game? This resets the board for both players.'))socket.emit('restart',{},r=>{if(!r.ok)toast(r.error||'Could not restart')})};
 function pieceAt(sq){const file=sq.charCodeAt(0)-97,rank=8-Number(sq[1]);return state.fen.split(' ')[0].split('/')[rank].replace(/[1-8]/g,n=>' '.repeat(+n))[file].trim()}
 function paint(){if(!state)return;renderCmBoard();paintClocks();
+$('gameVariantNote').textContent=state.variant==='chess960'
+  ? 'Fischer Random (Chess960) · To castle, tap your king, then its castling rook.'
+  : 'Standard chess';
 if(state.scores){
   for(const side of ['w','b']){
     const score=state.scores[side];
@@ -245,7 +249,7 @@ if(state.scores){
 }
 let status=state.over?(state.checkmate?`${state.turn==='w'?'Black':'White'} wins by checkmate!`:'Game drawn or ended.'):state.turn===color?'Your turn':`Waiting for ${state.turn==='w'?'White':'Black'}`;if(state.timeout)status=`${state.timeout==='w'?'White':'Black'} ran out of time — ${state.timeout==='w'?'Black':'White'} wins!`;if(state.resigned)status=`${state.resigned==='w'?'White':'Black'} resigned — ${state.resigned==='w'?'Black':'White'} wins!`;$('resign').disabled=state.over||!state.players.b;if(state.check&&!state.over)status+=' — Check!';if(!state.players.b)status='Waiting for second player to join';if(state.cancelled)status='Game cancelled. Return to the lobby to start another game.';$('status').textContent=status;$('moves').textContent=state.history.map((m,i)=>(i%2===0?`${Math.floor(i/2)+1}. `:'')+m.san).join('   ')}
 function legalTarget(from,to){if(from===to)return false;const p=pieceAt(from),dest=pieceAt(to);if(!p)return false;const mine=p===p.toUpperCase()?'w':'b';if(dest&&(dest===dest.toUpperCase()?'w':'b')===mine)return false;return true}
-function tap(sq){if(!state||state.over||state.turn!==color||!state.players.b)return;const p=pieceAt(sq),mine=p&&(p===p.toUpperCase()?'w':'b')===color;if(!selected){if(mine){selected=sq;paint()}return}if(selected===sq){selected=null;paint();return}if(mine){selected=sq;paint();return}const from=selected;selected=null;const pawn=pieceAt(from)?.toLowerCase()==='p';if(pawn&&(sq[1]==='1'||sq[1]==='8')){pending={from,to:sq};$('promotion').classList.remove('hidden');paint();return}sendMove({from,to:sq,promotion:'q'})}
+function tap(sq){if(!state||state.over||state.turn!==color||!state.players.b)return;const p=pieceAt(sq),mine=p&&(p===p.toUpperCase()?'w':'b')===color;if(!selected){if(mine){selected=sq;paint()}return}if(selected===sq){selected=null;paint();return}const castling=state.castles?.some(m=>m.from===selected&&m.to===sq);if(mine&&!castling){selected=sq;paint();return}const from=selected;selected=null;const pawn=pieceAt(from)?.toLowerCase()==='p';if(pawn&&(sq[1]==='1'||sq[1]==='8')){pending={from,to:sq};$('promotion').classList.remove('hidden');paint();return}sendMove({from,to:sq,promotion:'q'})}
 function sendMove(move){socket.emit('move',move,r=>{if(!r.ok)toast(r.error||'Move not allowed');else toast('')})}
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{if(pending){sendMove({...pending,promotion:b.dataset.p});pending=null;$('promotion').classList.add('hidden')}});
 socket.on('state',s=>{state=s;selected=null;if(s.over&&room)forgetRoom(room);paint()});socket.on('presence',()=>toast('Opponent disconnected. Their seat is saved; they can rejoin.'));socket.on('connect',()=>{if(room)enter(room,token)});

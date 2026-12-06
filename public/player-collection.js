@@ -1,4 +1,4 @@
-import {Chess} from './vendor/chess-rules/chess.js';
+import {Chess,moveInput} from './chess-game.js';
 import {Chessboard,BORDER_TYPE} from './vendor/cm-chessboard/src/Chessboard.js';
 import {Markers,MARKER_TYPE} from './vendor/cm-chessboard/src/extensions/markers/Markers.js';
 
@@ -63,7 +63,7 @@ $('computerDownloadPgn').onclick = () => {
   }
 
   const pgn = game.pgn();
-  const blob = new Blob([pgn + '\\n'], {
+  const blob = new Blob([pgn + '\n'], {
     type: 'application/x-chess-pgn'
   });
   const url = URL.createObjectURL(blob);
@@ -96,11 +96,7 @@ function updateReplayPosition(){
 
   for(let i = 0; i < replayIndex; i++){
     const move = replayMoves[i];
-    replayGame.move({
-      from: move.from,
-      to: move.to,
-      promotion: move.promotion || 'q'
-    });
+    replayGame.move(moveInput(move));
   }
 
   const replay = getReplayBoard();
@@ -172,7 +168,7 @@ function openSavedReplay(saved){
 
   replayMoves = loaded.history({verbose:true});
   replayIndex = 0;
-  replayGame.reset();
+  replayGame.load(loaded.initialFen, {variant:loaded.variant});
 
   const room = $('computerReplayRoom');
   room.hidden = false;
@@ -312,18 +308,14 @@ showSavedGames();
 function updateMultiplayerCollection(state){
   if(!state) return;
   try{
-    const snapshot = new Chess();
+    const snapshot = new Chess(state.initialFen, {variant:state.variant});
     for(const move of state.history){
-      snapshot.move({
-        from:move.from,
-        to:move.to,
-        promotion:move.promotion || 'q'
-      });
+      snapshot.move(moveInput(move));
     }
     if(snapshot.fen() !== state.fen){
       throw new Error('Move history does not match the board.');
     }
-    let result = '*';
+    let result = state.outcome?.result || '*';
     if(state.checkmate){
       result = state.turn === 'w' ? '0-1' : '1-0';
     }else if(state.resigned || state.timeout){

@@ -46,6 +46,9 @@ export function installChallenges(io, rooms, createRoom) {
         return reply({ok:false,error:'Choose an online player.'});
       if (payload.targetId === from.id)
         return reply({ok:false,error:'Choose another player.'});
+      const variant = payload.variant || 'standard';
+      if (!['standard','chess960'].includes(variant))
+        return reply({ok:false,error:'Invalid variant.'});
 
       const now = Date.now();
       if (now - (socket.data.lastChallenge || 0) < 3000)
@@ -77,6 +80,7 @@ export function installChallenges(io, rooms, createRoom) {
         fromSocket:socket.id,
         toSocket:target.id,
         rated:payload.rated === true,
+        variant,
         expires:now + 60000
       };
       invitations.set(invite.id, invite);
@@ -84,6 +88,7 @@ export function installChallenges(io, rooms, createRoom) {
         id:invite.id,
         name:from.display_name,
         rated:invite.rated,
+        variant:invite.variant,
         expires:invite.expires
       });
       reply({ok:true,id:invite.id,expires:invite.expires});
@@ -118,7 +123,7 @@ export function installChallenges(io, rooms, createRoom) {
       invite.accepting=true;
       let game;
       try{
-        game=await createRoom({from,to,rated:invite.rated});
+        game=await createRoom({from,to,rated:invite.rated,variant:invite.variant});
       }catch{
         invite.accepting=false;
         return reply({ok:false,error:'Could not save the challenge game. Please try again.'});

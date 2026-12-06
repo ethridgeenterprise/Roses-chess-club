@@ -59,14 +59,15 @@
       return;
     }
     const rated = document.getElementById('gameMode')?.value === 'rated';
+    const variant = document.getElementById('gameVariant')?.value || 'standard';
     if (!confirm(
-      `Challenge ${name} to a ${rated ? 'rated' : 'casual'} game?`
+      `Challenge ${name} to a ${rated ? 'rated' : 'casual'} ${variant==='chess960'?'Fischer Random':'standard chess'} game?`
     )) return;
 
     waiting = true;
     status.textContent = 'Sending challenge…';
     socket.timeout(10000).emit(
-      'challengeSend', {targetId, rated}, (error, result) => {
+      'challengeSend', {targetId, rated, variant}, (error, result) => {
         waiting = false;
         if (error) {
           status.textContent =
@@ -90,7 +91,7 @@
     pendingId = invite.id;
     status.textContent =
       `${invite.name} invites you to a ${invite.rated ? 'rated' : 'casual'} ` +
-      'game — 15 minutes each, plus 10 seconds per move.';
+      `${invite.variant==='chess960'?'Fischer Random':'standard chess'} game — 15 minutes each, plus 10 seconds per move.`;
     for (const [label, accept] of [['Accept', true], ['Decline', false]]) {
       const button = document.createElement('button');
       button.type = 'button';

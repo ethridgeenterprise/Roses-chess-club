@@ -10,7 +10,7 @@ import {RoomStore} from './room-store.js';
 import express from 'express';
 import {createServer} from 'node:http';
 import {Server} from 'socket.io';
-import {Chess} from 'chess.js';
+import {createGame} from './public/chess-game.js';
 import crypto from 'node:crypto';
 
 const app=express(),http=createServer(app),io=new Server(http);
@@ -45,7 +45,10 @@ function recordResult(r){
 function snapshot(r){
   const over=gameOver(r);
   return {
-    fen:r.game.fen(),history:r.game.history({verbose:true}),turn:r.game.turn(),
+    fen:r.game.fen(),pgn:r.game.pgn(),variant:r.game.variant,initialFen:r.game.initialFen,
+    castles:r.game.variant==='chess960'
+      ? r.game.moves({verbose:true}).filter(m=>m.rookFrom).map(m=>({from:m.from,to:m.rookFrom})) : [],
+    history:r.game.history({verbose:true}),turn:r.game.turn(),
     over,cancelled:!!r.cancelled,check:r.game.isCheck(),checkmate:r.game.isCheckmate(),
     draw:outcome(r)?.result==='1/2-1/2',outcome:outcome(r),drawOffer:r.drawOffer||null,
     timeout:r.timeout,resigned:r.resigned||null,scores:r.scores,
@@ -65,7 +68,7 @@ function failure(ack,error){
   const known=['Not seated','Log in','Waiting','Both players','Two different',
     'This is','This room','No active','Game has ended','Not your turn','Illegal move',
     'Each player','A draw','No opponent','Enter a short','That position',
-    'Finish or resign','Wait for the result','Room not found','Game updated'];
+    'Finish or resign','Wait for the result','Room not found','Game updated','Invalid variant'];
   const message=String(error?.message||'');
   if(!known.some(prefix=>message.startsWith(prefix))){
     console.error('Game storage/action failed:',error?.code||error?.name||'unknown');
@@ -90,12 +93,13 @@ function bindRoom(socket,event,action){
     }catch(error){failure(ack,error);emit(id)}
   });
 }
-async function createRoom({member=null,to=null,rated=false}={}){
+async function createRoom({member=null,to=null,rated=false,variant='standard'}={}){
+  requireThat(['standard','chess960'].includes(variant),'Invalid variant.');
   let id;
   do{id=crypto.randomBytes(3).toString('hex').toUpperCase()}while(rooms.has(id));
   const token=crypto.randomBytes(24).toString('hex');
   const room={
-    game:new Chess(),players:{w:token,b:null},sockets:{},
+    game:createGame(variant),players:{w:token,b:null},sockets:{},
     gameId:crypto.randomUUID(),roomCode:id,rated,started:!rated,ready:{},
     members:{w:member?{...member}:null,b:null},created:Date.now(),
     remaining:{w:GAME_TIME,b:GAME_TIME},since:null,timeout:null
@@ -104,7 +108,7 @@ async function createRoom({member=null,to=null,rated=false}={}){
   await store.create(room);
   return {id,token};
 }
-installChallenges(io,rooms,({from,to,rated})=>createRoom({member:from,to,rated}));
+installChallenges(io,rooms,({from,to,rated,variant})=>createRoom({member:from,to,rated,variant}));
 installDraws(io,rooms,{bindRoom,gameOver});
 installRated(io,rooms,{bindRoom,gameOver});
 
@@ -207,7 +211,7 @@ io.on('connection',socket=>{
       const rated=options?.rated===true;
       requireThat(!rated||(socket.data.clubMember&&socket.data.clubMemberExpires>Date.now()),
         'Log in and wait for your name under Players online first.');
-      const game=await createRoom({member:socket.data.clubMember,rated});
+      const game=await createRoom({member:socket.data.clubMember,rated,variant:options?.variant||'standard'});
       ack({ok:true,...game,color:'w'});
     }catch(error){failure(ack,error)}
   });
@@ -292,7 +296,7 @@ io.on('connection',socket=>{
     requireThat(!r.cancelled,'This game was cancelled. Create a new game.');
     requireThat(gameOver(r),'Finish or resign the current game first.');
     requireThat(!tracked(r)||r.saved,'Wait for the result to save, then try New game again.');
-    r.game.reset();r.resultRecorded=false;r.drawReason=null;r.drawOffer=null;
+    r.game=createGame(r.game.variant);r.resultRecorded=false;r.drawReason=null;r.drawOffer=null;
     r.gameId=crypto.randomUUID();r.saved=false;r.saving=false;r.lastSaveAttempt=0;r.saveError=null;
     r.remaining={w:GAME_TIME,b:GAME_TIME};r.timeout=null;r.resigned=null;
     r.started=!r.rated;r.ready={};r.since=r.players.b&&!r.rated?Date.now():null;
