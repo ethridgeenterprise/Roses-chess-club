@@ -1,5 +1,5 @@
 import {Chess,moveInput} from './chess-game.js';
-import {Chessboard,BORDER_TYPE} from './vendor/cm-chessboard/src/Chessboard.js';
+import {Chessboard,BORDER_TYPE} from './club-board.js';
 import {Markers,MARKER_TYPE} from './vendor/cm-chessboard/src/extensions/markers/Markers.js';
 
 

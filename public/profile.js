@@ -10,7 +10,7 @@ import {
     stopDailyPuzzles
 } from './daily-puzzles.js';
 import {Chess,moveInput} from './chess-game.js';
-import {Chessboard,BORDER_TYPE} from './vendor/cm-chessboard/src/Chessboard.js';
+import {Chessboard,BORDER_TYPE} from './club-board.js';
 import {Markers,MARKER_TYPE} from './vendor/cm-chessboard/src/extensions/markers/Markers.js';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {avatarElement} from './avatars.js';

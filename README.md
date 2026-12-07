@@ -12,6 +12,22 @@ npm start
 
 Open http://localhost:3000. To play across the internet, deploy this Node.js project to a host supporting persistent Node processes and WebSockets (for example Render or Railway), then share the resulting HTTPS invite link. Set the start command to `npm start`.
 
+## 3D board and pieces
+
+- Computer games, online games and saved-game replays now have a **3D board**
+  with sculpted ivory/ebony pieces, warm wood squares and brass details.
+- Use **2D board** to return to the original view at any time. The selected
+  view and the angled/overhead setting are remembered in the browser.
+- Rotate controls and **Reset view** affect only the view. Switching views
+  retains the same position, side, clock, selection and game session.
+- Touch the piece or its square, then its destination, as before. The 3D
+  keyboard grid supports arrows and Enter. Check and move markers are shared
+  with the existing board.
+- The 3D renderer loads on demand and draws only when needed. If it cannot
+  load or the graphics context becomes unavailable, play continues in 2D.
+- Three.js is pinned and served locally with its MIT license in
+  `public/vendor/three/`; piece models and textures are generated locally.
+
 ## Fischer Random and computer draws
 
 - Select **Fischer Random (Chess960)** before creating a private game or
