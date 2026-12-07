@@ -49,6 +49,22 @@ test('sculpted pieces fit their square and have distinct king, queen, knight, ro
   disposeObjects(...Object.values(models).flatMap(p=>Object.values(p)));
 });
 
+test('solid borders surround all 64 squares without replacing the selectable tiles',()=>{
+  const board=createBoard(),grid=board.getObjectByName('square-borders');
+  assert.equal(board.userData.tiles.length,64);
+  assert.equal(new Set(board.userData.tiles.map(tile=>tile.userData.square)).size,64);
+  assert.equal(grid.children.length,18);
+  const edges=Array.from({length:9},(_,i)=>i-4);
+  assert.deepEqual(grid.children.filter(line=>line.rotation.y===0).map(line=>line.position.x),edges);
+  assert.deepEqual(grid.children.filter(line=>line.rotation.y!==0).map(line=>line.position.z),edges);
+  for(const line of grid.children) {
+    assert.ok(!board.userData.tiles.includes(line));
+    assert.ok(line.position.y-line.geometry.parameters.height/2>.09);
+    assert.equal(line.material.toneMapped,false);
+  }
+  disposeObjects(board);
+});
+
 test('view choice persists and remains usable when storage is unavailable or corrupt',()=>{
   let value=null;
   const storage={getItem:key=>{assert.equal(key,BOARD_PREFERENCE_KEY);return value;},setItem:(key,v)=>{value=v;}};

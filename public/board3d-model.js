@@ -44,17 +44,17 @@ const mesh = (geometry,material,parent,x=0,y=0,z=0) => {
 const lathe = points => new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),32);
 const base = [[0,0],[.25,0],[.30,.025],[.32,.065],[.31,.11],[.27,.15],[.26,.18],[.23,.20]];
 
-export function createPieceLibrary() {
-  const gold = new T.MeshStandardMaterial({color:0xcda65b,metalness:.75,roughness:.3});
+export function createPieceLibrary(textures={}) {
   const models = {};
   for (const color of ['w','b']) {
-    const body = new T.MeshStandardMaterial({color:color==='w'?0xf5e5c8:0x29232a,metalness:.12,roughness:.27});
-    const detail = new T.MeshStandardMaterial({color:color==='w'?0x574231:0xf1c978,roughness:.45});
+    const body = new T.MeshStandardMaterial({color:color==='w'?0xc4873c:0x382117,map:textures.wood||null,metalness:0,roughness:.48});
+    const detail = new T.MeshStandardMaterial({color:color==='w'?0x422919:0xe0b775,roughness:.55});
+    const trim = new T.MeshStandardMaterial({color:color==='w'?0x51321d:0xc49a5d,metalness:.08,roughness:.5});
     models[color] = {};
     for (const type of 'prnbqk') {
       const group = new T.Group(); models[color][type] = group;
       mesh(lathe(base),body,group);
-      mesh(new T.CylinderGeometry(.302,.306,.025,32),gold,group,0,.087,0);
+      mesh(new T.CylinderGeometry(.313,.317,.035,32),trim,group,0,.087,0);
       const stem = {
         p:[[.23,.20],[.18,.24],[.115,.40],[.13,.48],[.18,.50],[.18,.54],[.12,.57],[0,.57]],
         r:[[.23,.20],[.20,.26],[.18,.57],[.25,.61],[.27,.66],[.27,.74],[0,.74]],
@@ -88,7 +88,7 @@ export function createPieceLibrary() {
       if (type==='k') {
         mesh(new T.BoxGeometry(.09,.31,.09),body,group,0,1.25,0);
         mesh(new T.BoxGeometry(.29,.085,.09),body,group,0,1.28,0);
-        mesh(new T.CylinderGeometry(.15,.15,.025,32),gold,group,0,1.065,0);
+        mesh(new T.CylinderGeometry(.15,.15,.025,32),trim,group,0,1.065,0);
       }
       if (type==='n') {
         const outline=new T.Shape();
@@ -121,8 +121,8 @@ export function createBoard(textures={}) {
   mesh(new T.BoxGeometry(9.18,.035,9.18),gold,board,0,-.181,0);
   mesh(new T.BoxGeometry(9.1,.20,9.1),wood,board,0,-.065,0);
   const materials=[
-    new T.MeshStandardMaterial({color:0xe8cf9f,map:textures.light||null,roughness:.50}),
-    new T.MeshStandardMaterial({color:0x85523a,map:textures.dark||null,roughness:.46})
+    new T.MeshStandardMaterial({color:0xe2d4bc,map:textures.light||null,roughness:.72}),
+    new T.MeshStandardMaterial({color:0x85735f,map:textures.dark||null,roughness:.72})
   ];
   const tileGeometry=new T.BoxGeometry(.997,.09,.997);
   const tiles=[];
@@ -131,6 +131,18 @@ export function createBoard(textures={}) {
     const tile=mesh(tileGeometry,materials[(rank+file+1)%2],board,file-3.5,.045,3.5-rank);
     tile.userData.square=square; tile.castShadow=false; tiles.push(tile);
   }
+  // Mesh strips stay clearly visible on mobile, where WebGL lines are often only one pixel wide.
+  // Keep them out of the tile list so the borders never intercept square selection.
+  const grid=new T.Group(); grid.name='square-borders';
+  const borderMaterial=new T.MeshBasicMaterial({color:0x2c1b12,toneMapped:false});
+  const borderGeometry=new T.BoxGeometry(.035,.008,8.035);
+  for (let edge=-4;edge<=4;edge++) {
+    const vertical=new T.Mesh(borderGeometry,borderMaterial);
+    vertical.position.set(edge,.096,0); grid.add(vertical);
+    const horizontal=new T.Mesh(borderGeometry,borderMaterial);
+    horizontal.rotation.y=Math.PI/2; horizontal.position.set(0,.096,edge); grid.add(horizontal);
+  }
+  board.add(grid);
   for (const side of [-1,1]) {
     mesh(new T.BoxGeometry(8.15,.016,.018),gold,board,0,.047,side*4.065);
     mesh(new T.BoxGeometry(.018,.016,8.15),gold,board,side*4.065,.047,0);

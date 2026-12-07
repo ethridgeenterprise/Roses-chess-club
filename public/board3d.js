@@ -32,19 +32,19 @@ export class Board3D {
     this.renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
     this.renderer.shadowMap.enabled=true; this.renderer.shadowMap.type=T.PCFSoftShadowMap;
-    this.renderer.toneMapping=T.ACESFilmicToneMapping; this.renderer.toneMappingExposure=1.24;
+    this.renderer.toneMapping=T.ACESFilmicToneMapping; this.renderer.toneMappingExposure=1.08;
     this.canvas=this.renderer.domElement; this.canvas.className='club-3d-canvas';
     this.canvas.setAttribute('aria-hidden','true');
     this.canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();if(!this.destroyed)this.onUnavailable();});
     host.append(this.canvas);
-    this.scene.add(new T.HemisphereLight(0xfff4de,0x35323b,2.35));
-    const key=new T.DirectionalLight(0xffeed0,3.8); key.position.set(-4,10,6);
+    this.scene.add(new T.HemisphereLight(0xfff4de,0x35323b,1.8));
+    const key=new T.DirectionalLight(0xffeed0,3.1); key.position.set(-4,10,6);
     key.castShadow=true; key.shadow.mapSize.set(1024,1024);
     Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.5,far:30});
     key.shadow.bias=-.0007; key.shadow.normalBias=.025; key.shadow.radius=3;
     this.scene.add(key);
-    const fill=new T.DirectionalLight(0xd8e7ff,1.7); fill.position.set(6,6,-5); this.scene.add(fill);
-    const rim=new T.DirectionalLight(0xffd898,1.5); rim.position.set(-3,5,-7); this.scene.add(rim);
+    const fill=new T.DirectionalLight(0xd8e7ff,1.1); fill.position.set(6,6,-5); this.scene.add(fill);
+    const rim=new T.DirectionalLight(0xffd898,1.25); rim.position.set(-3,5,-7); this.scene.add(rim);
     const grain=woodTexture();
     this.board=createBoard({light:grain,dark:grain,frame:grain}); this.scene.add(this.board);
     const labelGeometry=new T.PlaneGeometry(.25,.25);
@@ -56,7 +56,7 @@ export class Board3D {
       rank.rotation.x=-Math.PI/2; rank.rotation.z=side===-1?Math.PI/2:-Math.PI/2;
       rank.position.set(side*4.31,.05,3.5-i); this.board.add(rank);
     }
-    this.models=createPieceLibrary(); this.pieces=new T.Group(); this.scene.add(this.pieces);
+    this.models=createPieceLibrary({wood:grain}); this.pieces=new T.Group(); this.scene.add(this.pieces);
     this.highlights=new T.Group(); this.scene.add(this.highlights);
     this.raycaster=new T.Raycaster(); this.markers=[]; this.rotation=0;
     this.active=false; this.orientation='w'; this.angle='angled';
