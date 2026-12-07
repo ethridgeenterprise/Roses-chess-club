@@ -56,34 +56,48 @@ export function createPieceLibrary(textures={}) {
       mesh(lathe(base),body,group);
       mesh(new T.CylinderGeometry(.313,.317,.035,32),trim,group,0,.087,0);
       const stem = {
-        p:[[.23,.20],[.18,.24],[.115,.40],[.13,.48],[.18,.50],[.18,.54],[.12,.57],[0,.57]],
-        r:[[.23,.20],[.20,.26],[.18,.57],[.25,.61],[.27,.66],[.27,.74],[0,.74]],
+        // Keep the pawn low and round so it cannot be mistaken for a bishop.
+        p:[[.23,.20],[.18,.24],[.12,.36],[.13,.43],[.18,.46],[.18,.49],[.11,.52],[0,.52]],
+        // Give the rook a broad, straight castle body instead of a queen-like taper.
+        r:[[.23,.20],[.22,.25],[.21,.54],[.29,.58],[.31,.63],[.31,.72],[0,.72]],
         n:[[.23,.20],[.22,.27],[.23,.31],[.23,.35],[0,.35]],
         b:[[.23,.20],[.19,.25],[.11,.60],[.15,.70],[.21,.74],[.21,.79],[.13,.82],[.18,.91],[.17,1.00],[.09,1.10],[.025,1.17],[0,1.18]],
         q:[[.23,.20],[.19,.26],[.105,.66],[.13,.77],[.22,.81],[.23,.86],[.14,.90],[.17,.96],[.25,1.08],[.25,1.12],[.16,1.12],[0,1.09]],
         k:[[.23,.20],[.19,.26],[.11,.69],[.14,.80],[.24,.84],[.24,.89],[.14,.93],[.15,1.00],[.20,1.04],[.20,1.09],[.08,1.12],[0,1.12]]
       }[type];
       mesh(lathe(stem),body,group);
-      if (type==='p') mesh(new T.SphereGeometry(.18,24,16),body,group,0,.68,0);
+      if (type==='p') {
+        mesh(new T.SphereGeometry(.205,24,16),body,group,0,.665,0);
+        mesh(new T.CylinderGeometry(.145,.18,.035,24),trim,group,0,.535,0);
+      }
       if (type==='r') {
-        for (let i=0;i<6;i++) {
-          const a=i*Math.PI/3;
-          const block=mesh(new T.BoxGeometry(.14,.18,.15),body,group,Math.sin(a)*.205,.79,Math.cos(a)*.205);
+        // Four oversized battlements read clearly even on a small tablet screen.
+        mesh(new T.CylinderGeometry(.31,.31,.055,32),trim,group,0,.73,0);
+        for (let i=0;i<4;i++) {
+          const a=Math.PI/4+i*Math.PI/2;
+          const block=mesh(new T.BoxGeometry(.22,.22,.22),body,group,Math.sin(a)*.205,.83,Math.cos(a)*.205);
           block.rotation.y=a;
         }
       }
       if (type==='b') {
+        // A gold collar and a bold diagonal mitre slash separate it from the pawn.
+        mesh(new T.CylinderGeometry(.205,.205,.035,32),trim,group,0,.805,0);
         for (const side of [-1,1]) {
-          const cut=mesh(new T.BoxGeometry(.035,.22,.012),detail,group,.015,1.015,side*.145);
+          const cut=mesh(new T.BoxGeometry(.055,.30,.018),detail,group,.02,1.025,side*.158);
           cut.rotation.z=-.44;
         }
       }
       if (type==='q') {
+        // A wide gold crown with tall points makes the queen unmistakable.
+        mesh(new T.CylinderGeometry(.255,.235,.055,32),trim,group,0,1.105,0);
         for (let i=0;i<8;i++) {
           const a=i*Math.PI/4;
-          mesh(new T.SphereGeometry(.047,12,8),body,group,Math.sin(a)*.226,1.16,Math.cos(a)*.226);
+          const point=mesh(new T.ConeGeometry(.072,.22,12),body,group,Math.sin(a)*.235,1.22,Math.cos(a)*.235);
+          point.rotation.z=Math.sin(a)*.10;
+          point.rotation.x=Math.cos(a)*.10;
+          mesh(new T.SphereGeometry(.055,12,8),trim,group,Math.sin(a)*.245,1.34,Math.cos(a)*.245);
         }
-        mesh(new T.SphereGeometry(.075,16,12),body,group,0,1.16,0);
+        mesh(new T.SphereGeometry(.10,16,12),trim,group,0,1.29,0);
       }
       if (type==='k') {
         mesh(new T.BoxGeometry(.09,.31,.09),body,group,0,1.25,0);
